@@ -1,0 +1,326 @@
+openapi: "3.1.0"
+info:
+  title: Booking Service
+  description: REST API для бронирования авиабилетов
+  version: "1.0.0"
+
+paths:
+  /flights:
+    get:
+      operationId: searchFlights
+      summary: Поиск рейсов по маршруту и дате
+      parameters:
+        - name: origin
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 3
+            example: SVO
+        - name: destination
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 3
+            example: LED
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+            example: "2026-04-01"
+      responses:
+        "200":
+          description: Список рейсов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FlightResponse"
+        "422":
+          description: Ошибка валидации
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /flights/{flight_id}:
+    get:
+      operationId: getFlight
+      summary: Получение рейса по ID
+      parameters:
+        - name: flight_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Информация о рейсе
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlightResponse"
+        "404":
+          description: Рейс не найден
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookings:
+    post:
+      operationId: createBooking
+      summary: Создание бронирования
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookingCreate"
+      responses:
+        "201":
+          description: Бронирование создано
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+        "404":
+          description: Рейс не найден
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Недостаточно мест
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Ошибка валидации
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    get:
+      operationId: listBookings
+      summary: Список бронирований пользователя
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Список бронирований
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookingResponse"
+
+  /bookings/{booking_id}:
+    get:
+      operationId: getBooking
+      summary: Получение бронирования по ID
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Информация о бронировании
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+        "404":
+          description: Бронирование не найдено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookings/{booking_id}/cancel:
+    post:
+      operationId: cancelBooking
+      summary: Отмена бронирования
+      parameters:
+        - name: booking_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Бронирование отменено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+        "404":
+          description: Бронирование не найдено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Бронирование не в статусе CONFIRMED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    FlightStatus:
+      type: string
+      enum:
+        - SCHEDULED
+        - DEPARTED
+        - CANCELLED
+        - COMPLETED
+
+    BookingStatus:
+      type: string
+      enum:
+        - CONFIRMED
+        - CANCELLED
+
+    FlightResponse:
+      type: object
+      required:
+        - id
+        - flight_number
+        - origin
+        - destination
+        - departure_time
+        - arrival_time
+        - total_seats
+        - available_seats
+        - price
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        flight_number:
+          type: string
+          example: SU1234
+        origin:
+          type: string
+          minLength: 3
+          maxLength: 3
+          example: SVO
+        destination:
+          type: string
+          minLength: 3
+          maxLength: 3
+          example: LED
+        departure_time:
+          type: string
+          format: date-time
+        arrival_time:
+          type: string
+          format: date-time
+        total_seats:
+          type: integer
+          exclusiveMinimum: 0
+        available_seats:
+          type: integer
+          minimum: 0
+        price:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+        status:
+          $ref: "#/components/schemas/FlightStatus"
+
+    BookingCreate:
+      type: object
+      required:
+        - user_id
+        - flight_id
+        - passenger_name
+        - passenger_email
+        - seat_count
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        flight_id:
+          type: string
+          format: uuid
+        passenger_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        passenger_email:
+          type: string
+          minLength: 1
+          maxLength: 200
+        seat_count:
+          type: integer
+          exclusiveMinimum: 0
+
+    BookingResponse:
+      type: object
+      required:
+        - id
+        - user_id
+        - flight_id
+        - passenger_name
+        - passenger_email
+        - seat_count
+        - total_price
+        - status
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        flight_id:
+          type: string
+          format: uuid
+        passenger_name:
+          type: string
+        passenger_email:
+          type: string
+        seat_count:
+          type: integer
+          exclusiveMinimum: 0
+        total_price:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+        status:
+          $ref: "#/components/schemas/BookingStatus"
+        created_at:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
